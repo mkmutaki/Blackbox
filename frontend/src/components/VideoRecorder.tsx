@@ -39,7 +39,8 @@ const Crosshair = ({ side }: { side: 'left' | 'right' }) => (
     width="24"
     height="24"
     viewBox="0 0 24 24"
-    className={cn("absolute top-1/2 hidden -translate-y-1/2 min-[820px]:block", side === 'left' ? "left-[196px]" : "right-[196px]")}
+    // Mirrored, the same distance from each edge. Keep in sync with CROSSHAIR_INSET in recorderHud.ts.
+    className={cn("absolute top-1/2 hidden -translate-y-1/2 min-[820px]:block", side === 'left' ? "left-[320px]" : "right-[320px]")}
   >
     <path
       d={side === 'left' ? "M12 2v7M12 15v7M2 12h7" : "M12 2v7M12 15v7M15 12h7"}
@@ -645,20 +646,18 @@ const VideoRecorder = () => {
   const canSwitchCamera = videoDevices.length > 1 && !isRecording;
 
   const cameraReadout = (
-    <>
-      <span className="flex flex-col items-end gap-[3px]">
-        <span className={cn("text-lg font-bold tracking-[.06em] transition-colors", canSwitchCamera && "group-hover:text-accent")}>
-          CAM. {cameraIndex + 1}
-        </span>
-        {cameraLabel && (
-          <span className="max-w-[280px] truncate text-[11px] tracking-[.14em] text-[rgba(242,238,230,.66)]">{cameraLabel}</span>
-        )}
-        <span className="max-w-[280px] truncate text-[11px] tracking-[.14em] text-[rgba(242,238,230,.66)]">
-          MIC. {micLabel || 'OFF'}
-        </span>
+    <span className="flex flex-col items-start gap-[3px]">
+      <span className={cn("text-lg font-bold tracking-[.06em] transition-colors", canSwitchCamera && "group-hover:text-accent")}>
+        CAM. {cameraIndex + 1}
       </span>
-      <span aria-hidden="true" className="text-[15px] text-[rgba(242,238,230,.8)]">←</span>
-    </>
+      {cameraLabel && (
+        <span className="max-w-[232px] truncate text-[11px] tracking-[.14em] text-[rgba(242,238,230,.66)]">{cameraLabel}</span>
+      )}
+      {/* 232px keeps the label 24px clear of the left crosshair at 320px. */}
+      <span className="max-w-[232px] truncate text-[11px] tracking-[.14em] text-[rgba(242,238,230,.66)]">
+        MIC. {micLabel || 'OFF'}
+      </span>
+    </span>
   );
 
   return (
@@ -730,7 +729,7 @@ const VideoRecorder = () => {
             </div>
           </div>
 
-          {/* Top right: time, entry, devices */}
+          {/* Top right: time, entry */}
           <div className="absolute right-6 top-6 flex flex-col items-end gap-1.5 text-right sm:right-16 sm:top-[30px]">
             <div className="text-sm font-bold tracking-[.04em] sm:text-[22px]">
               TIME {currentTime.slice(0, 2)}
@@ -741,26 +740,23 @@ const VideoRecorder = () => {
               <span className="block sm:inline">LOG ENTRY #{logNumber}</span>
               <span className="block sm:inline"> &gt; {username}</span>
             </div>
+          </div>
+
+          {/* Left, mid-height: camera + mic, centred on the midline, inside the left crosshair. */}
+          <div className="absolute left-16 top-1/2 hidden -translate-y-1/2 min-[820px]:flex">
             {canSwitchCamera ? (
               <button
                 type="button"
                 onClick={switchCamera}
                 title="Switch camera"
                 aria-label={`Camera ${cameraIndex + 1} of ${videoDevices.length}. Switch camera`}
-                className={cn("group mt-[34px] hidden items-start gap-3 text-right min-[820px]:flex", FOCUS_RING)}
+                className={cn("group text-left", FOCUS_RING)}
               >
                 {cameraReadout}
               </button>
             ) : (
-              <div className="mt-[34px] hidden items-start gap-3 min-[820px]:flex">{cameraReadout}</div>
+              cameraReadout
             )}
-          </div>
-
-          {/* Left: encryption */}
-          <div className="absolute left-16 top-[calc(50%-40px)] hidden flex-col gap-px pl-[25px] text-[17px] font-bold min-[820px]:flex">
-            <span>ENC.</span>
-            <span>ON</span>
-            <span className="text-[10px] font-normal tracking-[.16em] text-[rgba(242,238,230,.6)]">PRIVATE ENTRY</span>
           </div>
 
           {/* Right: mic level */}

@@ -79,6 +79,17 @@ const hudText = (ctx: CanvasRenderingContext2D, text: string, x: number, y: numb
   ctx.shadowOffsetY = 0;
 };
 
+// Distance from each side edge to the mid-height crosshairs. Keep in sync with Crosshair in VideoRecorder.tsx.
+const CROSSHAIR_INSET = 320;
+
+// Cuts text down with an ellipsis until it fits, like CSS `truncate`.
+const fitText = (ctx: CanvasRenderingContext2D, text: string, maxWidth: number) => {
+  if (ctx.measureText(text).width <= maxWidth) return text;
+  let cut = text;
+  while (cut.length > 1 && ctx.measureText(`${cut}…`).width > maxWidth) cut = cut.slice(0, -1);
+  return `${cut.trimEnd()}…`;
+};
+
 // Letter spacing also trails the last glyph; leave it out when centring.
 const inkWidth = (ctx: CanvasRenderingContext2D, text: string, size: number, em: number) =>
   ctx.measureText(text).width - ('letterSpacing' in ctx ? size * em : 0);
@@ -164,12 +175,12 @@ export const drawRecorderHud = (
   ctx.fillRect(W - 50, 40, 10, 1);
   ctx.fillRect(W - 50, H - 41, 10, 1);
 
-  // Crosshair ticks at mid-height.
+  // Crosshair ticks at mid-height, mirrored the same distance from each edge.
   ctx.strokeStyle = 'rgba(242,238,230,.75)';
   ctx.lineWidth = 1.5;
   const cy = H / 2;
-  const lx = 196 + 12;
-  const rx = W - 196 - 12;
+  const lx = CROSSHAIR_INSET + 12;
+  const rx = W - CROSSHAIR_INSET - 12;
   ctx.beginPath();
   ctx.moveTo(lx, cy - 10); ctx.lineTo(lx, cy - 3);
   ctx.moveTo(lx, cy + 3); ctx.lineTo(lx, cy + 10);
@@ -182,7 +193,7 @@ export const drawRecorderHud = (
   // Top left: SYNODIC chip.
   drawSynodicChip(ctx, state.missionDay, state.year);
 
-  // Top right: time, log entry, camera + mic.
+  // Top right: time, log entry.
   ctx.fillStyle = HUD_COLORS.text;
   ctx.textAlign = 'right';
   const right = W - 64;
@@ -192,21 +203,6 @@ export const drawRecorderHud = (
   ctx.font = `400 16px ${MONO}`;
   setSpacing(ctx, 0.06);
   hudText(ctx, `LOG ENTRY #${state.logNumber} > ${state.username}`, right, 66);
-
-  const camRight = right - 27;
-  ctx.font = `400 15px ${MONO}`;
-  setSpacing(ctx, 0);
-  ctx.fillStyle = 'rgba(242,238,230,.8)';
-  hudText(ctx, '←', right, 124);
-  ctx.fillStyle = HUD_COLORS.text;
-  ctx.font = `700 18px ${MONO}`;
-  setSpacing(ctx, 0.06);
-  hudText(ctx, 'CAM. 1', camRight, 122);
-  ctx.font = `400 11px ${MONO}`;
-  setSpacing(ctx, 0.14);
-  ctx.fillStyle = HUD_COLORS.dim;
-  if (state.cameraLabel) hudText(ctx, state.cameraLabel, camRight, 148);
-  if (state.micLabel) hudText(ctx, `MIC. ${state.micLabel}`, camRight, 166);
 
   // Right, mid-height: mic level.
   const meterTop = H / 2 - 100;
@@ -231,19 +227,21 @@ export const drawRecorderHud = (
   ctx.fillStyle = 'rgba(242,238,230,.75)';
   hudText(ctx, state.micLive ? `${Math.round(state.micDb)} dB` : 'NO MIC', right, segTop + METER_SEGMENTS * 7 + 5);
 
-  // Left, mid-height: encryption.
+  // Left, mid-height: camera + mic, centred on the midline and cut short to stay clear of the crosshair.
   ctx.textAlign = 'left';
-  const encX = 64 + 25;
-  const encTop = H / 2 - 40;
+  const camX = 64;
+  const deviceRows = [state.cameraLabel, state.micLabel && `MIC. ${state.micLabel}`].filter(Boolean) as string[];
+  const camHeight = deviceRows.length ? 26 + (deviceRows.length - 1) * 18 + 11 : 18;
+  const camTop = cy - camHeight / 2;
   ctx.fillStyle = HUD_COLORS.text;
-  ctx.font = `700 17px ${MONO}`;
-  setSpacing(ctx, 0);
-  hudText(ctx, 'ENC.', encX, encTop);
-  hudText(ctx, 'ON', encX, encTop + 26);
-  ctx.font = `400 10px ${MONO}`;
-  setSpacing(ctx, 0.16);
-  ctx.fillStyle = 'rgba(242,238,230,.6)';
-  hudText(ctx, 'PRIVATE ENTRY', encX, encTop + 52);
+  ctx.font = `700 18px ${MONO}`;
+  setSpacing(ctx, 0.06);
+  hudText(ctx, 'CAM. 1', camX, camTop);
+  ctx.font = `400 11px ${MONO}`;
+  setSpacing(ctx, 0.14);
+  ctx.fillStyle = HUD_COLORS.dim;
+  const maxLabelWidth = CROSSHAIR_INSET - camX - 24;
+  deviceRows.forEach((row, n) => hudText(ctx, fitText(ctx, row, maxLabelWidth), camX, camTop + 26 + n * 18));
 
   // Bottom left: connection stamp.
   ctx.font = `400 11px ${MONO}`;
